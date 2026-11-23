@@ -20,5 +20,5 @@
 |---|---|
 | **Regra de dependência**: dependências apontam para dentro | `domínio` ← `aplicação (casos de uso)` ← `infraestrutura/adapters` |
 | Domínio isolado de tecnologia | O domínio de Alertas não importa biblioteca de broker, banco ou HTTP |
-| Casos de uso orquestram o domínio | Ex.: `AvaliarLeitura`, `GerarAlerta` |
+| Casos de uso orquestram o domínio | Ex.: `AvaliarLeitura`, `SincronizarRegra` |
 | Portas e adaptadores | Interfaces (portas) no núcleo; implementações para Filas, PostgreSQL e SMTP |

@@ -1,0 +1,135 @@
+@startuml codigo-alertas
+' C4 nível 4 (Código): EnergyHub, container Alertas, caso de uso AvaliarLeitura
+' Diagrama de classes UML. Os nomes devem ser iguais aos do código em services/alertas/src.
+' Regra de dependência (Clean Architecture): adaptadores -> aplicacao -> dominio.
+
+title Diagrama de Código: Alertas, caso de uso AvaliarLeitura
+set separator none
+hide empty members
+skinparam packageStyle folder
+skinparam shadowing false
+
+package "@energyhub/mensageria" as pkgMensageria #F5F5F5 {
+  class Broker {
+    + publicar(evento: EventoDeDominio): Promise<void>
+    + consumir(fila, tratador, opcoes): Promise<void>
+  }
+}
+
+package "@energyhub/contratos" as pkgContratos #F5F5F5 {
+  class "criarEvento" as criarEvento << (F,#ADD8E6) função >> {
+    + criarEvento(tipo, payload, { causadoPor }): Envelope
+  }
+}
+
+package "services/alertas/src/adaptadores/entrada" as pkgEntrada {
+  class "tratarLeituraColetada" as tratarLeituraColetada << (F,#ADD8E6) TratadorDeEvento >> {
+    + (evento: Envelope<"LeituraColetada">, contexto): Promise<void>
+  }
+}
+
+package "services/alertas/src/aplicacao" as pkgAplicacao {
+  class AvaliarLeitura {
+    - regras: RepositorioDeRegras
+    - alertas: RepositorioDeAlertas
+    - publicador: PublicadorDeAlertas
+    - relogio: Relogio
+    - politica: PoliticaDeRepeticao
+    + executar(leitura: Leitura, correlationId: string): Promise<void>
+  }
+}
+
+package "services/alertas/src/aplicacao/portas" as pkgPortas {
+  interface RepositorioDeRegras {
+    + ativasDoMedidor(medidorId: string): Promise<RegraDeAlerta[]>
+    + salvar(regra: RegraDeAlerta): Promise<void>
+  }
+  interface RepositorioDeAlertas {
+    + estadoDa(regraId: string): Promise<EstadoDaRegra>
+    + registrar(estado: EstadoDaRegra, alerta: Alerta | null): Promise<void>
+  }
+  interface PublicadorDeAlertas {
+    + publicar(alerta: Alerta, correlationId: string): Promise<void>
+  }
+  interface Relogio {
+    + agora(): Date
+  }
+}
+
+package "services/alertas/src/dominio" as pkgDominio {
+  class Leitura {
+    + medidorId: string
+    + potenciaW: number
+    + energiaKwhAcumulada: number
+    + medidoEm: Date
+  }
+  class RegraDeAlerta {
+    + regraId: string
+    + medidorId: string
+    + limiteW: number
+    + ativa: boolean
+    + violadaPor(leitura: Leitura): boolean
+  }
+  note bottom of RegraDeAlerta : RN01: viola quando\npotenciaW > limiteW
+  class EstadoDaRegra {
+    + regraId: string
+    + emViolacao: boolean
+    + ultimoAlertaEm: Date | null
+    + {static} inicial(regraId: string): EstadoDaRegra
+  }
+  class PoliticaDeRepeticao {
+    + esperaMs: number = 300000
+    + decidir(estado: EstadoDaRegra, violou: boolean, agora: Date): Decisao
+  }
+  note bottom of PoliticaDeRepeticao : RN03: alerta de novo só após a espera\nou se o medidor voltou ao normal\ne violou outra vez
+  class Decisao {
+    + alertar: boolean
+    + proximoEstado: EstadoDaRegra
+  }
+  class Alerta {
+    + alertaId: string
+    + regraId: string
+    + medidorId: string
+    + potenciaW: number
+    + limiteW: number
+    + geradoEm: Date
+    + {static} gerar(regra: RegraDeAlerta, leitura: Leitura, agora: Date): Alerta
+  }
+}
+
+package "services/alertas/src/adaptadores/saida" as pkgSaida {
+  class RepositorioDeRegrasPostgres
+  class RepositorioDeAlertasPostgres
+  class PublicadorDeAlertasRabbitMQ
+  class RelogioDoSistema
+}
+
+' --- Adaptador de entrada -> caso de uso
+tratarLeituraColetada ..> AvaliarLeitura : executa
+
+' --- Caso de uso -> portas e domínio
+AvaliarLeitura --> RepositorioDeRegras
+AvaliarLeitura --> RepositorioDeAlertas
+AvaliarLeitura --> PublicadorDeAlertas
+AvaliarLeitura --> Relogio
+AvaliarLeitura --> PoliticaDeRepeticao
+AvaliarLeitura ..> RegraDeAlerta : violadaPor()
+AvaliarLeitura ..> Alerta : gerar()
+
+' --- Domínio
+PoliticaDeRepeticao ..> Decisao : cria
+Decisao *-- EstadoDaRegra
+RegraDeAlerta ..> Leitura
+Alerta ..> RegraDeAlerta
+Alerta ..> Leitura
+
+' --- Adaptadores de saída implementam as portas
+RepositorioDeRegras <|.. RepositorioDeRegrasPostgres
+RepositorioDeAlertas <|.. RepositorioDeAlertasPostgres
+PublicadorDeAlertas <|.. PublicadorDeAlertasRabbitMQ
+Relogio <|.. RelogioDoSistema
+
+PublicadorDeAlertasRabbitMQ ..> criarEvento : monta AlertaGerado\n(causadoPor: correlationId)
+PublicadorDeAlertasRabbitMQ ..> Broker : publica
+
+@enduml
