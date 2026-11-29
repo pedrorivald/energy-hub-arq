@@ -53,6 +53,7 @@ package "services/alertas/src/aplicacao/portas" as pkgPortas {
   }
   interface Relogio {
     + agora(): Date
+    + diaDe(instante: Date): string
   }
 }
 
@@ -63,25 +64,35 @@ package "services/alertas/src/dominio" as pkgDominio {
     + energiaKwhAcumulada: number
     + medidoEm: Date
   }
+  enum TipoDeRegra {
+    POTENCIA
+    CONSUMO_DIARIO
+  }
   class RegraDeAlerta {
     + regraId: string
     + medidorId: string
-    + limiteW: number
+    + imovelId: string
+    + tipo: TipoDeRegra
+    + limite: number
     + ativa: boolean
-    + violadaPor(leitura: Leitura): boolean
+    + violadaPor(leitura: Leitura, estado: EstadoDaRegra): boolean
   }
-  note bottom of RegraDeAlerta : RN01: viola quando\npotenciaW > limiteW
+  note bottom of RegraDeAlerta : RN01: POTENCIA viola quando\npotenciaW > limite (W)\nRN07: CONSUMO_DIARIO viola quando\nconsumo do dia > limite (kWh)
   class EstadoDaRegra {
     + regraId: string
     + emViolacao: boolean
     + ultimoAlertaEm: Date | null
+    + dia: string | null
+    + acumuladoNoInicioDoDiaKwh: number | null
     + {static} inicial(regraId: string): EstadoDaRegra
+    + noDia(dia: string, leitura: Leitura): EstadoDaRegra
+    + consumoDoDiaKwh(leitura: Leitura): number
   }
   class PoliticaDeRepeticao {
     + esperaMs: number = 300000
-    + decidir(estado: EstadoDaRegra, violou: boolean, agora: Date): Decisao
+    + decidir(regra: RegraDeAlerta, estado: EstadoDaRegra, violou: boolean, agora: Date): Decisao
   }
-  note bottom of PoliticaDeRepeticao : RN03: alerta de novo só após a espera\nou se o medidor voltou ao normal\ne violou outra vez
+  note bottom of PoliticaDeRepeticao : RN03: alerta de novo só após a espera\nou se o medidor voltou ao normal\ne violou outra vez\nRN07: consumo diário, no máximo\num alerta por dia
   class Decisao {
     + alertar: boolean
     + proximoEstado: EstadoDaRegra
@@ -90,10 +101,13 @@ package "services/alertas/src/dominio" as pkgDominio {
     + alertaId: string
     + regraId: string
     + medidorId: string
-    + potenciaW: number
-    + limiteW: number
+    + imovelId: string
+    + tipo: TipoDeRegra
+    + medido: number
+    + limite: number
+    + dia: string | null
     + geradoEm: Date
-    + {static} gerar(regra: RegraDeAlerta, leitura: Leitura, agora: Date): Alerta
+    + {static} gerar(regra: RegraDeAlerta, estado: EstadoDaRegra, leitura: Leitura, agora: Date): Alerta
   }
 }
 
@@ -120,6 +134,8 @@ AvaliarLeitura ..> Alerta : gerar()
 PoliticaDeRepeticao ..> Decisao : cria
 Decisao *-- EstadoDaRegra
 RegraDeAlerta ..> Leitura
+RegraDeAlerta --> TipoDeRegra
+EstadoDaRegra ..> Leitura
 Alerta ..> RegraDeAlerta
 Alerta ..> Leitura
 

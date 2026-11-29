@@ -2,7 +2,7 @@
 
 | Arquivo | Conteúdo | Ferramenta |
 |---|---|---|
-| `workspace.dsl` | C1 Contexto, C2 Containers, C3 Componentes de Alertas e FP-01 (dinâmico) | Structurizr |
+| `workspace.dsl` | C1 Contexto, C2 Containers, C3 Componentes (um por container) e FP-01 (dinâmico) | Structurizr |
 | `codigo-alertas.puml` | C4 Código do caso de uso AvaliarLeitura | PlantUML |
 | `img/` | PNGs de todos os diagramas, usados na documentação | Gerados a partir dos arquivos acima |
 
@@ -51,8 +51,8 @@ origem -> destino "Descrição da relação" "Tecnologia"
 ```
 
 - **Container novo:** declare dentro de `energyhub { ... }`. Ele aparece sozinho na visão `C2-Containers`.
-- **Componente novo em Alertas:** declare dentro de `alertas { ... }`.
-- **Componentes de outro container:** declare os `component` dentro dele e crie uma visão, por exemplo `component api "C3-Componentes-API" { include * autolayout tb }`.
+- **Componente novo:** declare dentro do container, por exemplo `alertas { ... }`. Ele aparece sozinho na visão `C3-Componentes-<Container>` desse container.
+- **Identificadores** são únicos no arquivo inteiro. Por isso os componentes usam um prefixo do container (`api`, `gw`, `ing`, `not`, `oti`, `web`); os de Alertas não têm prefixo.
 - **Formas e cores** vêm das tags (`"Banco"`, `"Broker"`, `"Externo"`, `"Navegador"`) definidas no bloco `styles`.
 
 Referência completa: <https://docs.structurizr.com/dsl/language>.
@@ -84,7 +84,9 @@ docker run --rm -v "$PWD:/w" structurizr/structurizr export -w /w/workspace.dsl 
 docker run --rm -v "$PWD/.export:/data" plantuml/plantuml -tpng '/data/*.puml'
 mv .export/structurizr-C1-Contexto.png img/c1-contexto.png
 mv .export/structurizr-C2-Containers.png img/c2-containers.png
-mv .export/structurizr-C3-Componentes-Alertas.png img/c3-componentes-alertas.png
+for v in Web API Gateway Ingestao Alertas Notificacao Otimizacao; do
+  mv ".export/structurizr-C3-Componentes-$v.png" "img/c3-componentes-$(echo "$v" | tr 'A-Z' 'a-z').png"
+done
 mv .export/structurizr-FP01-Dinamico.png img/fp01-dinamico.png
 rm -rf .export
 ```

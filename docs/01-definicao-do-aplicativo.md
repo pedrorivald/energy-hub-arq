@@ -26,7 +26,7 @@ A cada intervalo (5 s na demonstração), o medidor envia uma **leitura** com tr
 
 **Potência e energia são grandezas diferentes.** Potência é a taxa de consumo em um instante. Energia é a potência ao longo do tempo, e é o que a conta de luz cobra. Um aparelho de 1.000 W ligado durante 1 hora consome 1 kWh.
 
-**O consumo de um período é a diferença do acumulado**, e não a soma das potências. Exemplo: às 00h00 o medidor marcava 1.250,0 kWh e às 23h59 marcava 1.258,4 kWh, então o consumo do dia foi **8,4 kWh**. É assim que o sistema calcula o total consumido em um período (RF05) e o consumo do dia (RF10). O dia é contado de 00h00 a 23h59 no horário local do imóvel.
+**O consumo de um período é a diferença do acumulado**, e não a soma das potências. Exemplo: às 00h00 o medidor marcava 1.250,0 kWh e às 23h59 marcava 1.258,4 kWh, então o consumo do dia foi **8,4 kWh**. É assim que o sistema calcula o total consumido em um período (RF05) e o consumo do dia (RF10). O dia é contado de 00h00 a 23h59 no fuso horário configurado no sistema (padrão: horário de Brasília).
 
 **A palavra "pico" tem dois sentidos, e o sistema trata cada um de um jeito:**
 
@@ -40,7 +40,7 @@ A cada intervalo (5 s na demonstração), o medidor envia uma **leitura** com tr
 | Regra | O que é comparado | Unidade | Exemplo |
 |---|---|---|---|
 | Limite de potência (RF06, RN01) | `potenciaW` de cada leitura com o limite do medidor | W | "Avise se o ar-condicionado passar de 2.000 W" |
-| Consumo diário (RF10) | Consumo do dia do medidor (diferença do acumulado) com o limite | kWh | "Avise se o ar-condicionado passar de 10 kWh hoje" |
+| Consumo diário (RF10, RN07) | Consumo do dia do medidor (diferença do acumulado) com o limite | kWh | "Avise se o ar-condicionado passar de 10 kWh hoje" |
 | Otimização (RF12, RN06) | `potenciaW` de uma carga não essencial, durante o horário de ponta, com o limite de ponta do medidor | W | "Entre 18h e 21h, se o ar-condicionado passar de 1.500 W, reduza" |
 
 Na demonstração, o simulador gera cerca de 800 W por medidor, com picos de potência ocasionais de cerca de 3.000 W.

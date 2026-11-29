@@ -28,6 +28,7 @@
 | RN04 | **Idempotência:** leituras e alertas têm um `eventId` único; mensagens com `eventId` já processado são ignoradas. |
 | RN05 | Leituras de medidor não cadastrado são descartadas e registradas em log. |
 | RN06 | Comandos de otimização só podem ser emitidos para medidores marcados como **carga não essencial**, dentro do horário de ponta do imóvel e quando a potência da leitura passar do limite de ponta do medidor. |
+| RN07 | Uma regra de **consumo diário** dispara quando o consumo do dia (energia acumulada da leitura menos a da primeira leitura do dia) passa do `limiteKwh` da regra. Ela gera no máximo um alerta por dia, porque o consumo do dia só aumenta. |
 
 ## 2.3 Requisitos não funcionais
 
@@ -45,4 +46,4 @@
 |---|---|
 | **MVP (demonstração mínima)** | RF01 a RF08 |
 | **Se houver tempo** | RF09, RF10 |
-| **Extras** | RF11 a RF13 |
+| **Fora da implementação parcial** (só nos diagramas C4) | RF11 a RF13 |
