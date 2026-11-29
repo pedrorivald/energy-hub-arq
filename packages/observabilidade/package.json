@@ -1,0 +1,20 @@
+{
+	"name": "@energyhub/observabilidade",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Logger estruturado (JSON) compartilhado pelos serviços, com eventId/correlationId (RNF05).",
+	"type": "module",
+	"exports": {
+		".": {
+			"development": "./src/index.ts",
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"dependencies": {
+		"pino": "^10.4.0"
+	}
+}

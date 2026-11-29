@@ -1,0 +1,16 @@
+{
+	"name": "@energyhub/simulador",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
+		"start": "node dist/main.js"
+	},
+	"dependencies": {
+		"@energyhub/contratos": "0.1.0",
+		"@energyhub/mensageria": "0.1.0",
+		"@energyhub/observabilidade": "0.1.0",
+		"zod": "^4.6.7"
+	}
+}

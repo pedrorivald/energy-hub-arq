@@ -1,0 +1,175 @@
+# EnergyHub — ambiente local completo (RNF06): `docker compose up --build`
+#
+# Painéis:  RabbitMQ http://localhost:15672 (energyhub/energyhub)
+#           Mailpit  http://localhost:8025
+#           API      http://localhost:3000/health
+#
+# Fora da implementação parcial: `docker compose --profile extras up` também sobe o esqueleto
+# da Otimização (RF11 a RF13, só nos diagramas C4).
+name: energyhub
+
+x-servico: &servico
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  restart: unless-stopped
+  init: true
+
+x-ambiente: &ambiente
+  RABBITMQ_URL: amqp://energyhub:energyhub@rabbitmq:5672
+  DATABASE_URL: postgres://energyhub:energyhub@postgres:5432/energyhub
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+x-depende-do-broker: &depende-do-broker
+  rabbitmq:
+    condition: service_healthy
+  topologia:
+    condition: service_completed_successfully
+
+services:
+  # ---------------------------------------------------------------- infraestrutura
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: energyhub
+      RABBITMQ_DEFAULT_PASS: energyhub
+    ports:
+      - "${RABBITMQ_PORTA:-5672}:5672"
+      - "${RABBITMQ_PAINEL_PORTA:-15672}:15672"
+    volumes:
+      - rabbitmq-dados:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: energyhub
+      POSTGRES_PASSWORD: energyhub
+      POSTGRES_DB: energyhub
+    ports:
+      - "${POSTGRES_PORTA:-5432}:5432"
+    volumes:
+      - postgres-dados:/var/lib/postgresql
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U energyhub -d energyhub"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports:
+      - "${SMTP_PORTA_HOST:-1025}:1025"
+      - "${MAILPIT_PAINEL_PORTA:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Declara exchanges, filas e DLQs antes dos serviços (eventos ficam retidos mesmo com
+  # consumidores fora do ar — critério de sucesso 1.9.4). Só as filas dos serviços do MVP:
+  # a Otimização (extras) declara a própria fila ao subir.
+  topologia:
+    <<: *servico
+    restart: "no"
+    command: ["node", "packages/mensageria/dist/cli/declarar-topologia.js"]
+    environment:
+      <<: *ambiente
+      TOPOLOGIA_SERVICOS: ${TOPOLOGIA_SERVICOS:-ingestao,alertas,notificacao}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------- serviços
+  simulador:
+    <<: *servico
+    command: ["node", "services/simulador/dist/main.js"]
+    environment:
+      <<: *ambiente
+      # id:perfil (perfis: normal, picos ou os definidos em SIMULADOR_PERFIS)
+      SIMULADOR_MEDIDORES: ${SIMULADOR_MEDIDORES:-medidor-demo-1:normal,medidor-demo-2:picos}
+      SIMULADOR_PERFIS: ${SIMULADOR_PERFIS:-}
+      SIMULADOR_INTERVALO_MS: ${SIMULADOR_INTERVALO_MS:-5000}
+    depends_on:
+      <<: *depende-do-broker
+
+  api:
+    <<: *servico
+    command: ["node", "services/api/dist/main.js"]
+    environment:
+      <<: *ambiente
+      DATABASE_SCHEMA: api
+      HISTORICO_SCHEMA: ingestao
+      API_PORTA: 3000
+    ports:
+      - "${API_PORTA_HOST:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      <<: *depende-do-broker
+      postgres:
+        condition: service_healthy
+
+  ingestao:
+    <<: *servico
+    command: ["node", "services/ingestao/dist/main.js"]
+    environment:
+      <<: *ambiente
+      DATABASE_SCHEMA: ingestao
+    depends_on:
+      <<: *depende-do-broker
+      postgres:
+        condition: service_healthy
+
+  alertas:
+    <<: *servico
+    command: ["node", "services/alertas/dist/main.js"]
+    environment:
+      <<: *ambiente
+      DATABASE_SCHEMA: alertas
+    depends_on:
+      <<: *depende-do-broker
+      postgres:
+        condition: service_healthy
+
+  notificacao:
+    <<: *servico
+    command: ["node", "services/notificacao/dist/main.js"]
+    environment:
+      <<: *ambiente
+      DATABASE_SCHEMA: notificacao
+      SMTP_HOST: mailpit
+      SMTP_PORTA: 1025
+      NOTIFICACAO_REMETENTE: ${NOTIFICACAO_REMETENTE:-alertas@energyhub.local}
+      NOTIFICACAO_DESTINATARIO: ${NOTIFICACAO_DESTINATARIO:-morador@energyhub.local}
+    depends_on:
+      <<: *depende-do-broker
+      mailpit:
+        condition: service_healthy
+
+  otimizacao:
+    <<: *servico
+    profiles: ["extras"]
+    command: ["node", "services/otimizacao/dist/main.js"]
+    environment:
+      <<: *ambiente
+      DATABASE_SCHEMA: otimizacao
+    depends_on:
+      <<: *depende-do-broker
+      postgres:
+        condition: service_healthy
+
+volumes:
+  rabbitmq-dados:
+  postgres-dados:

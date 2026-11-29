@@ -1,0 +1,54 @@
+{
+	"name": "energyhub",
+	"version": "0.1.0",
+	"private": true,
+	"description": "EnergyHub — gerenciamento de energia / Smart Grid (Arquitetura de Software 2026.2, tema 14)",
+	"type": "module",
+	"engines": {
+		"node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+	},
+	"workspaces": [
+		"packages/observabilidade",
+		"packages/contratos",
+		"packages/mensageria",
+		"services/*"
+	],
+	"scripts": {
+		"build": "tsc -b",
+		"clean": "tsc -b --clean",
+		"typecheck": "tsc -b && tsc -p tsconfig.testes.json",
+		"lint": "biome lint .",
+		"format": "biome format --write .",
+		"check": "biome check --write .",
+		"arquitetura": "depcruise packages services --config .dependency-cruiser.cjs",
+		"arquitetura:grafo": "depcruise packages services --config .dependency-cruiser.cjs --output-type dot | dot -T svg > dependencias.svg",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:integracao": "RABBITMQ_URL_TESTE=${RABBITMQ_URL_TESTE:-amqp://energyhub:energyhub@localhost:5672} DATABASE_URL_TESTE=${DATABASE_URL_TESTE:-postgres://energyhub:energyhub@localhost:5432/energyhub} vitest run --project integracao",
+		"ci": "biome ci . && npm run typecheck && npm run arquitetura && npm test",
+		"infra:up": "docker compose up -d --wait rabbitmq postgres mailpit",
+		"infra:down": "docker compose down",
+		"topologia": "npm run declarar-topologia -w @energyhub/mensageria",
+		"dev:simulador": "npm run dev -w @energyhub/simulador",
+		"dev:api": "npm run dev -w @energyhub/api",
+		"dev:ingestao": "npm run dev -w @energyhub/ingestao",
+		"dev:alertas": "npm run dev -w @energyhub/alertas",
+		"dev:notificacao": "npm run dev -w @energyhub/notificacao",
+		"dev:otimizacao": "npm run dev -w @energyhub/otimizacao",
+		"prepare": "husky"
+	},
+	"lint-staged": {
+		"*.{ts,js,cjs,mjs,json,jsonc}": "biome check --write --no-errors-on-unmatched"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.8",
+		"@types/node": "^24.0.0",
+		"dependency-cruiser": "^18.8.0",
+		"husky": "^9.1.7",
+		"lint-staged": "^17.6.1",
+		"pino-pretty": "^13.2.0",
+		"tsx": "^4.23.15",
+		"typescript": "~6.0.3",
+		"vitest": "^5.1.0"
+	}
+}

@@ -1,0 +1,21 @@
+/spec
+# dependências e build
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# ambiente
+.env
+.env.*
+!.env.example
+
+# Structurizr local (índice e logs gerados ao abrir o workspace) e exportações temporárias
+docs/arquitetura/.structurizr/
+docs/arquitetura/.export/
+
+# sistema / editores
+.DS_Store
+*.log
+
+/planos

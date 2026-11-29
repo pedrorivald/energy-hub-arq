@@ -1,0 +1,25 @@
+{
+	"name": "@energyhub/mensageria",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Adaptador RabbitMQ compartilhado: publicação confirmada, consumo com ack manual, validação de contratos, idempotência, DLQ e declaração da topologia.",
+	"type": "module",
+	"exports": {
+		".": {
+			"development": "./src/index.ts",
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"declarar-topologia": "tsx --conditions=development src/cli/declarar-topologia.ts"
+	},
+	"dependencies": {
+		"@energyhub/contratos": "0.1.0",
+		"@energyhub/observabilidade": "0.1.0",
+		"amqplib": "^2.4.0"
+	}
+}

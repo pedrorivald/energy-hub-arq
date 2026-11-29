@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    name: Lint, tipos, arquitetura e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Lint e formatação (Biome)
+        run: npx biome ci .
+      - name: Tipos (TypeScript strict)
+        run: npm run typecheck
+      - name: Conformidade arquitetural (dependency-cruiser)
+        run: npm run arquitetura
+      - name: Testes de unidade
+        run: npm test -- --project unidade
+
+  integracao:
+    name: Testes de integração (RabbitMQ)
+    runs-on: ubuntu-latest
+    services:
+      rabbitmq:
+        image: rabbitmq:4-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: energyhub
+          RABBITMQ_DEFAULT_PASS: energyhub
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integracao
+        env:
+          RABBITMQ_URL_TESTE: amqp://energyhub:energyhub@localhost:5672
+
+  docker:
+    name: Imagem e Compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Valida docker-compose.yml
+        run: docker compose --profile extras config --quiet
+      - name: Build da imagem dos serviços
+        run: docker compose build topologia
