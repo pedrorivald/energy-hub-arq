@@ -1,3 +1,5 @@
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
 import { type FastifyBaseLogger, type FastifyInstance, fastify } from "fastify";
 import { ZodError } from "zod";
 import {
@@ -7,6 +9,7 @@ import {
 	NaoEncontrado,
 	RequisicaoInvalida,
 } from "../../../aplicacao/erros.js";
+import { documentoOpenApi } from "./openapi.js";
 import { type CasosDeConsulta, registrarRotasDeConsulta } from "./rotas-de-consulta.js";
 import { type CasosDeGestao, registrarRotasDeGestao } from "./rotas-de-gestao.js";
 
@@ -23,6 +26,7 @@ const STATUS_POR_ERRO = new Map<new (...args: never[]) => Error, number>([
 /**
  * Adaptador de entrada HTTP da API (REST, JSON). Valida a entrada com zod, chama os casos de
  * uso e traduz os erros deles em status HTTP. Respostas de erro: `{ erro, detalhes? }`.
+ * Documentação OpenAPI no Swagger UI em `/docs` (o JSON em `/docs/json`).
  *
  * Na implementação parcial não há autenticação (docs/04-modelo-c4.md, 4.6).
  */
@@ -31,6 +35,9 @@ export function criarServidor(
 	opcoes: { logger?: FastifyBaseLogger } = {},
 ): FastifyInstance {
 	const app = fastify({ loggerInstance: opcoes.logger });
+
+	app.register(swagger, { mode: "static", specification: { document: documentoOpenApi() } });
+	app.register(swaggerUi, { routePrefix: "/docs" });
 
 	app.get("/health", () => ({ status: "ok" }));
 	registrarRotasDeGestao(app, casos);

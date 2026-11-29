@@ -196,4 +196,40 @@ describe("API REST", () => {
 		expect(semFiltro.statusCode).toBe(400);
 		expect(comFiltro.json()).toEqual([]);
 	});
+
+	it("serve a documentação OpenAPI no Swagger UI (/docs)", async () => {
+		const pagina = await app.inject({ method: "GET", url: "/docs/" });
+		const resposta = await app.inject({ method: "GET", url: "/docs/json" });
+		const documento = resposta.json();
+
+		expect(pagina.statusCode).toBe(200);
+		expect(pagina.headers["content-type"]).toMatch(/html/);
+		expect(documento.openapi).toBe("3.1.0");
+		expect(Object.keys(documento.paths).sort()).toEqual([
+			"/alertas",
+			"/health",
+			"/imoveis",
+			"/imoveis/{imovelId}",
+			"/imoveis/{imovelId}/medidores",
+			"/medidores/{medidorId}/consumo",
+			"/medidores/{medidorId}/regras",
+			"/regras/{regraId}",
+		]);
+	});
+
+	it("documenta as regras com os mesmos tipos e unidades que a API valida", async () => {
+		const { components, paths } = (await app.inject({ method: "GET", url: "/docs/json" })).json();
+		const tipos = components.schemas.DefinicaoDeRegra.oneOf.map(
+			(opcao: { properties: Record<string, unknown> }) => Object.keys(opcao.properties).sort(),
+		);
+		const filtros = paths["/medidores/{medidorId}/consumo"].get.parameters.map(
+			(p: { name: string }) => p.name,
+		);
+
+		expect(tipos).toEqual([
+			["limiteW", "tipo"],
+			["limiteKwh", "tipo"],
+		]);
+		expect(filtros).toEqual(["medidorId", "de", "ate", "limite"]);
+	});
 });

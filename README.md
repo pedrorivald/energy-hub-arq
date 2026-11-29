@@ -45,7 +45,7 @@ O simulador publica leituras de `medidor-demo-1` (perfil `normal`, em torno de 8
 |---|---|
 | Painel do RabbitMQ (filas, mensagens, DLQs) | <http://localhost:15672> — `energyhub` / `energyhub` |
 | Caixa de entrada de teste (Mailpit) | <http://localhost:8025> |
-| API REST (endpoints em [`services/api/README.md`](services/api/README.md)) | <http://localhost:3000/health> |
+| API REST: Swagger UI com todos os endpoints | <http://localhost:3000/docs> |
 | PostgreSQL | `localhost:5432`, banco/usuário/senha `energyhub` |
 
 Porta ocupada na sua máquina? Mude a porta publicada por variável, ex.: `POSTGRES_PORTA=55432 docker compose up` (lista em `.env.example`).

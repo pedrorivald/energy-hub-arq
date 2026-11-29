@@ -4,6 +4,12 @@ API REST (Fastify, JSON) dos cadastros e das consultas: imóveis (RF01), medidor
 
 Na implementação parcial não há autenticação (seção 4.6). Os cadastros ficam no schema `api` do PostgreSQL; as tabelas são criadas na subida do serviço (`src/adaptadores/saida/migracao.ts`).
 
+## Swagger
+
+Com a API no ar, a documentação interativa (Swagger UI) fica em <http://localhost:3000/docs>: dá para ver cada endpoint, os campos, os exemplos e chamar a API pelo botão **Try it out**. O documento OpenAPI 3.1 está em <http://localhost:3000/docs/json>.
+
+O documento é montado em `src/adaptadores/entrada/http/openapi.ts` a partir dos mesmos esquemas zod que validam as requisições e dos contratos dos eventos. Ao criar ou mudar uma rota, atualize esse arquivo no mesmo PR; o teste `servidor.test.ts` confere a lista de rotas documentadas.
+
 ## Endpoints
 
 | Método e rota | Requisito | Corpo ou parâmetros | Resposta |

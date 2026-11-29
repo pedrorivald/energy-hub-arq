@@ -41,7 +41,7 @@ Se alguma porta já estiver em uso, troque-a pela variável correspondente. Exem
 |---|---|
 | Painel do RabbitMQ | <http://localhost:15672> (`energyhub` / `energyhub`) |
 | Mailpit (e-mails de teste) | <http://localhost:8025> |
-| API | <http://localhost:3000/health> |
+| API (Swagger UI) | <http://localhost:3000/docs> |
 
 Para encerrar: `docker compose down`. Para apagar também os dados: `docker compose down -v`.
 
@@ -74,6 +74,8 @@ docker compose up -d simulador
 ## 4. API: cadastros
 
 Os medidores do simulador precisam ser cadastrados com os mesmos IDs; sem isso, a Ingestão descartará as leituras deles (RN05).
+
+Tudo abaixo também pode ser feito pelo navegador, no Swagger UI (<http://localhost:3000/docs>), com o botão **Try it out** de cada endpoint.
 
 ```bash
 J='content-type: application/json'
