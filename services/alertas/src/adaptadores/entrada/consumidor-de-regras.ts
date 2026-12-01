@@ -1,15 +1,30 @@
 import type { TratadorDeEvento } from "@energyhub/mensageria";
+import type { SincronizarRegra } from "../../aplicacao/sincronizar-regra.js";
 
-/**
- * Adaptador de entrada: recebe `RegraAlertaDefinida` da fila do serviço (já validado e deduplicado
- * pelo pacote de mensageria) e repassa ao caso de uso.
- *
- * TODO(Douglas): chamar o caso de uso SincronizarRegra para criar, alterar ou desativar a cópia
- * local da regra (RF06; componente "Consumidor de Regras" do C3 em docs/04-modelo-c4.md).
- */
-export const tratarRegraAlertaDefinida: TratadorDeEvento<"RegraAlertaDefinida"> = async (
-	evento,
-	{ logger },
-) => {
-	logger.info({ payload: evento.payload }, "evento recebido (esqueleto)");
-};
+export function criarConsumidorDeRegras(
+	sincronizarRegra: SincronizarRegra,
+): TratadorDeEvento<"RegraAlertaDefinida"> {
+	return async (evento, { logger }) => {
+		const { payload } = evento;
+
+		await sincronizarRegra.executar({
+			id: payload.regraId,
+			imovelId: payload.imovelId,
+			medidorId: payload.medidorId,
+			tipo: payload.tipo,
+			limiteW: payload.tipo === "POTENCIA" ? payload.limiteW : null,
+			limiteKwh: payload.tipo === "CONSUMO_DIARIO" ? payload.limiteKwh : null,
+			ativa: payload.ativa,
+		});
+
+		logger.info(
+			{
+				regraId: payload.regraId,
+				medidorId: payload.medidorId,
+				tipo: payload.tipo,
+				ativa: payload.ativa,
+			},
+			"Regra de alerta sincronizada",
+		);
+	};
+}

@@ -6,4 +6,6 @@ export const config = {
 	databaseSchema: process.env.DATABASE_SCHEMA ?? "alertas",
 	/** Fuso (IANA) em que o dia é contado na regra de consumo diário (RF10, RN07). */
 	fusoHorario: process.env.ALERTAS_FUSO_HORARIO ?? "America/Sao_Paulo",
+	/** Tempo mínimo de espera entre alertas consecutivos de potência (RN03), em ms. */
+	esperaMs: Number(process.env.ALERTAS_ESPERA_MS ?? 300_000),
 } as const;
