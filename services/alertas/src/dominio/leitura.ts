@@ -1,21 +1,11 @@
-export interface DadosLeitura {
-	medidorId: string;
-	potenciaW: number;
-	energiaAcumuladaKwh: number;
-	ocorridoEm: Date | string;
-}
-
+/** Leitura de um medidor, como o domínio a enxerga (vem de `LeituraColetada`). */
 export class Leitura {
-	readonly medidorId: string;
-	readonly potenciaW: number;
-	readonly energiaAcumuladaKwh: number;
-	readonly ocorridoEm: Date;
-
-	constructor(dados: DadosLeitura) {
-		this.medidorId = dados.medidorId;
-		this.potenciaW = dados.potenciaW;
-		this.energiaAcumuladaKwh = dados.energiaAcumuladaKwh;
-		this.ocorridoEm =
-			dados.ocorridoEm instanceof Date ? dados.ocorridoEm : new Date(dados.ocorridoEm);
-	}
+	constructor(
+		readonly medidorId: string,
+		/** Potência instantânea, em W. */
+		readonly potenciaW: number,
+		/** Energia acumulada pelo medidor, em kWh; nunca diminui. */
+		readonly energiaKwhAcumulada: number,
+		readonly medidoEm: Date,
+	) {}
 }

@@ -1,92 +1,37 @@
 import type { Leitura } from "./leitura.js";
 
-export interface DadosEstadoDaRegra {
-	regraId: string;
-	emViolacao: boolean;
-	ultimoAlertaEm: Date | null;
-	dia: string | null;
-	energiaInicialDiaKwh: number | null;
-	alertadoNoDia: boolean;
-}
-
+/** O que a política precisa lembrar entre uma leitura e outra (RN03, RN07). */
 export class EstadoDaRegra {
-	readonly regraId: string;
-	readonly emViolacao: boolean;
-	readonly ultimoAlertaEm: Date | null;
-	readonly dia: string | null;
-	readonly energiaInicialDiaKwh: number | null;
-	readonly alertadoNoDia: boolean;
-
-	constructor(dados: DadosEstadoDaRegra) {
-		this.regraId = dados.regraId;
-		this.emViolacao = dados.emViolacao;
-		this.ultimoAlertaEm = dados.ultimoAlertaEm;
-		this.dia = dados.dia;
-		this.energiaInicialDiaKwh = dados.energiaInicialDiaKwh;
-		this.alertadoNoDia = dados.alertadoNoDia;
-	}
+	constructor(
+		readonly regraId: string,
+		readonly emViolacao: boolean,
+		readonly ultimoAlertaEm: Date | null,
+		/** Dia (AAAA-MM-DD, no fuso configurado) da última leitura avaliada. */
+		readonly dia: string | null,
+		/** Energia acumulada na primeira leitura do dia, em kWh. */
+		readonly acumuladoNoInicioDoDiaKwh: number | null,
+	) {}
 
 	static inicial(regraId: string): EstadoDaRegra {
-		return new EstadoDaRegra({
-			regraId,
-			emViolacao: false,
-			ultimoAlertaEm: null,
-			dia: null,
-			energiaInicialDiaKwh: null,
-			alertadoNoDia: false,
-		});
+		return new EstadoDaRegra(regraId, false, null, null, null);
 	}
 
-	noDia(dia: string, energiaAtualKwh?: number): EstadoDaRegra {
-		if (this.dia === dia) {
-			if (this.energiaInicialDiaKwh === null && energiaAtualKwh !== undefined) {
-				return new EstadoDaRegra({
-					...this,
-					energiaInicialDiaKwh: energiaAtualKwh,
-				});
-			}
-			return this;
-		}
-
-		return new EstadoDaRegra({
-			regraId: this.regraId,
-			emViolacao: this.emViolacao,
-			ultimoAlertaEm: this.ultimoAlertaEm,
+	/** Na primeira leitura de um dia novo, guarda a energia acumulada dela como início do dia. */
+	noDia(dia: string, leitura: Leitura): EstadoDaRegra {
+		if (this.dia === dia) return this;
+		return new EstadoDaRegra(
+			this.regraId,
+			this.emViolacao,
+			this.ultimoAlertaEm,
 			dia,
-			energiaInicialDiaKwh: energiaAtualKwh ?? null,
-			alertadoNoDia: false,
-		});
+			leitura.energiaKwhAcumulada,
+		);
 	}
 
 	consumoDoDiaKwh(leitura: Leitura): number {
-		if (this.energiaInicialDiaKwh === null) {
-			return 0;
-		}
-		const diferenca = leitura.energiaAcumuladaKwh - this.energiaInicialDiaKwh;
-		return Math.max(0, Number(diferenca.toFixed(6)));
-	}
-
-	registrarViolacaoComAlerta(ocorridoEm: Date, dia: string): EstadoDaRegra {
-		return new EstadoDaRegra({
-			...this,
-			emViolacao: true,
-			ultimoAlertaEm: ocorridoEm,
-			dia,
-			alertadoNoDia: true,
-		});
-	}
-
-	registrarViolacaoSuprimida(): EstadoDaRegra {
-		return new EstadoDaRegra({
-			...this,
-			emViolacao: true,
-		});
-	}
-
-	registrarNormalizacao(): EstadoDaRegra {
-		return new EstadoDaRegra({
-			...this,
-			emViolacao: false,
-		});
+		if (this.acumuladoNoInicioDoDiaKwh === null) return 0;
+		const consumo = leitura.energiaKwhAcumulada - this.acumuladoNoInicioDoDiaKwh;
+		// Arredonda para não carregar ruído de ponto flutuante (102,3 - 100 = 2,2999...).
+		return Math.max(0, Math.round(consumo * 1e6) / 1e6);
 	}
 }

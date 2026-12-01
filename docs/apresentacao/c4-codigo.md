@@ -37,7 +37,7 @@ As classes e interfaces do caso de uso **AvaliarLeitura**, com os mesmos nomes u
 1. Busca as regras ativas do medidor.
 2. Para cada regra, atualiza o `EstadoDaRegra` para o dia da leitura. Na primeira leitura de um dia novo, guarda a energia acumulada dessa leitura como início do dia.
 3. Verifica se a leitura viola o limite e pede à `PoliticaDeRepeticao` a decisão de alertar.
-4. Se a decisão for alertar, gera o `Alerta`, grava o alerta junto com o novo estado e publica `AlertaGerado`. Caso contrário, grava só o novo estado.
+4. Se a decisão for alertar, gera o `Alerta`, publica `AlertaGerado` e grava o alerta junto com o novo estado. Caso contrário, grava só o novo estado. Publicar antes de gravar evita perder o alerta se a gravação falhar: a nova tentativa publica o mesmo `alertaId` (derivado da regra e da leitura), e Ingestão e Notificação ignoram a repetição.
 
 ## Dois tipos de regra
 

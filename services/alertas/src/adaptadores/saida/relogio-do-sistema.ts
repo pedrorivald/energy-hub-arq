@@ -1,10 +1,12 @@
 import type { Relogio } from "../../aplicacao/portas/relogio.js";
 
+/** Implementa a porta Relogio com o relógio da máquina e o fuso de ALERTAS_FUSO_HORARIO. */
 export class RelogioDoSistema implements Relogio {
-	private readonly formatadorDia: Intl.DateTimeFormat;
+	private readonly formatoDoDia: Intl.DateTimeFormat;
 
 	constructor(fusoHorario: string) {
-		this.formatadorDia = new Intl.DateTimeFormat("en-CA", {
+		// en-CA formata a data como AAAA-MM-DD.
+		this.formatoDoDia = new Intl.DateTimeFormat("en-CA", {
 			timeZone: fusoHorario,
 			year: "numeric",
 			month: "2-digit",
@@ -16,7 +18,7 @@ export class RelogioDoSistema implements Relogio {
 		return new Date();
 	}
 
-	diaDe(data: Date): string {
-		return this.formatadorDia.format(data);
+	diaDe(instante: Date): string {
+		return this.formatoDoDia.format(instante);
 	}
 }

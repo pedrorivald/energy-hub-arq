@@ -1,9 +1,8 @@
-import type { EstadoDaRegra } from "../../dominio/estado-da-regra.js";
 import type { RegraDeAlerta } from "../../dominio/regra-de-alerta.js";
 
+/** Porta de saída: cópia local das regras, mantida a partir de `RegraAlertaDefinida`. */
 export interface RepositorioDeRegras {
+	ativasDoMedidor(medidorId: string): Promise<RegraDeAlerta[]>;
+	/** Grava ou atualiza a regra (inclusive a desativação, com `ativa: false`). */
 	salvar(regra: RegraDeAlerta): Promise<void>;
-	buscarAtivasPorMedidor(medidorId: string): Promise<RegraDeAlerta[]>;
-	buscarEstado(regraId: string): Promise<EstadoDaRegra | null>;
-	salvarEstado(estado: EstadoDaRegra): Promise<void>;
 }

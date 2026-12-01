@@ -139,6 +139,9 @@ services:
     environment:
       <<: *ambiente
       DATABASE_SCHEMA: alertas
+      ALERTAS_FUSO_HORARIO: ${ALERTAS_FUSO_HORARIO:-America/Sao_Paulo}
+      # Espera entre alertas de potência da mesma regra (RN03). Diminua para a demonstração.
+      ALERTAS_ESPERA_MS: ${ALERTAS_ESPERA_MS:-300000}
     depends_on:
       <<: *depende-do-broker
       postgres:
