@@ -33,10 +33,5 @@ export async function migrar(pool: Pool, schema: string): Promise<void> {
 			ON ${s}.alertas (imovel_id, gerado_em);
 		CREATE INDEX IF NOT EXISTS alertas_por_medidor_data
 			ON ${s}.alertas (medidor_id, gerado_em);
-
-		CREATE TABLE IF NOT EXISTS ${s}.eventos_processados (
-			event_id text PRIMARY KEY,
-			processado_em timestamptz NOT NULL DEFAULT now()
-		);
 	`);
 }

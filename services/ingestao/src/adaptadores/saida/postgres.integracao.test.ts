@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrar } from "./migracao.js";
-import { RegistroDeEventosProcessadosPostgres } from "./registro-de-eventos-processados-postgres.js";
 import { RepositorioDeMedidoresPostgres } from "./repositorio-de-medidores-postgres.js";
 import { RepositorioDoHistoricoPostgres } from "./repositorio-do-historico-postgres.js";
 
@@ -27,7 +26,6 @@ describe.skipIf(!url)("Adaptadores PostgreSQL da Ingestão", () => {
 	it("sincroniza medidores e grava leituras e alertas com conflito idempotente", async () => {
 		const medidores = new RepositorioDeMedidoresPostgres(pool, schema);
 		const historico = new RepositorioDoHistoricoPostgres(pool, schema);
-		const registro = new RegistroDeEventosProcessadosPostgres(pool, schema);
 
 		await medidores.salvarMedidor({ medidorId: "m1", imovelId: "casa", ativo: true });
 		await medidores.salvarMedidor({ medidorId: "m1", imovelId: "casa", ativo: false });
@@ -56,10 +54,6 @@ describe.skipIf(!url)("Adaptadores PostgreSQL da Ingestão", () => {
 		};
 		await historico.registrarAlerta(alerta);
 		await historico.registrarAlerta(alerta);
-
-		await registro.registrar(eventId);
-		expect(await registro.jaProcessado(eventId)).toBe(true);
-		expect(await registro.jaProcessado(randomUUID())).toBe(false);
 
 		const leituras = await pool.query(`SELECT * FROM ${schema}.leituras`);
 		const alertas = await pool.query(`SELECT * FROM ${schema}.alertas`);

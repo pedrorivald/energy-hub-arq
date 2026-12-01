@@ -1,11 +1,10 @@
-import { aoEncerrar, Broker, filas } from "@energyhub/mensageria";
+import { aoEncerrar, Broker, filas, RegistroEmPostgres } from "@energyhub/mensageria";
 import { criarLogger } from "@energyhub/observabilidade";
 import pg from "pg";
 import { criarConsumidorDeAlertas } from "./adaptadores/entrada/consumidor-de-alertas.js";
 import { criarConsumidorDeLeituras } from "./adaptadores/entrada/consumidor-de-leituras.js";
 import { criarConsumidorDeMedidores } from "./adaptadores/entrada/consumidor-de-medidores.js";
 import { migrar } from "./adaptadores/saida/migracao.js";
-import { RegistroDeEventosProcessadosPostgres } from "./adaptadores/saida/registro-de-eventos-processados-postgres.js";
 import { RepositorioDeMedidoresPostgres } from "./adaptadores/saida/repositorio-de-medidores-postgres.js";
 import { RepositorioDoHistoricoPostgres } from "./adaptadores/saida/repositorio-do-historico-postgres.js";
 import { RegistrarAlerta } from "./aplicacao/registrar-alerta.js";
@@ -23,7 +22,7 @@ aoEncerrar(logger, [() => broker.fechar(), () => pool.end()]);
 
 const medidores = new RepositorioDeMedidoresPostgres(pool, config.databaseSchema);
 const historico = new RepositorioDoHistoricoPostgres(pool, config.databaseSchema);
-const registro = new RegistroDeEventosProcessadosPostgres(pool, config.databaseSchema);
+const registro = await RegistroEmPostgres.criar(pool, config.databaseSchema);
 
 await broker.consumir(
 	filas.ingestaoLeituras,

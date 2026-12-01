@@ -1,4 +1,4 @@
-import { aoEncerrar, Broker, filas, RegistroEmMemoria } from "@energyhub/mensageria";
+import { aoEncerrar, Broker, filas, RegistroEmPostgres } from "@energyhub/mensageria";
 import { criarLogger } from "@energyhub/observabilidade";
 import pg from "pg";
 import { criarConsumidorDeAlertas } from "./adaptadores/entrada/consumidor-de-alertas.js";
@@ -21,8 +21,7 @@ const notificarAlerta = new NotificarAlerta(envios, enviador, smtp.destinatario)
 
 aoEncerrar(logger, [() => broker.fechar(), () => enviador.fechar(), () => pool.end()]);
 
-// TODO(Pedro): trocar RegistroEmMemoria pelo registro persistente compartilhado de eventos_processados.
-// A idempotência do envio já é garantida por `envios.alerta_id` (PK), independentemente dele.
+// O registro descarta `eventId` repetido; `envios.alerta_id` (PK) descarta o mesmo alerta com outro `eventId`.
 await broker.consumir(filas.notificacaoAlertas, criarConsumidorDeAlertas(notificarAlerta), {
-	registro: new RegistroEmMemoria(),
+	registro: await RegistroEmPostgres.criar(pool, config.databaseSchema),
 });
