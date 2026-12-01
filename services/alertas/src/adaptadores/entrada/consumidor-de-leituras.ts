@@ -1,15 +1,17 @@
 import type { TratadorDeEvento } from "@energyhub/mensageria";
+import type { AvaliarLeitura } from "../../aplicacao/avaliar-leitura.js";
+import { Leitura } from "../../dominio/leitura.js";
 
 /**
  * Adaptador de entrada: recebe `LeituraColetada` da fila do serviço (já validado e deduplicado pelo
- * pacote de mensageria) e repassa ao caso de uso.
- *
- * TODO(Douglas): chamar o caso de uso AvaliarLeitura e publicar AlertaGerado (propagar correlationId com criarEvento(..., { causadoPor: evento })) (RF07, RF10, RN01, RN03, RN07).
- * Classes e nomes a seguir: diagrama de código (C4) em docs/04-modelo-c4.md, seção 4.5.
+ * pacote de mensageria) e chama AvaliarLeitura no fluxo (`correlationId`) da leitura.
  */
-export const tratarLeituraColetada: TratadorDeEvento<"LeituraColetada"> = async (
-	evento,
-	{ logger },
-) => {
-	logger.info({ payload: evento.payload }, "evento recebido (esqueleto)");
-};
+export function criarConsumidorDeLeituras(
+	avaliarLeitura: AvaliarLeitura,
+): TratadorDeEvento<"LeituraColetada"> {
+	return async function tratarLeituraColetada(evento) {
+		const { medidorId, potenciaW, energiaKwhAcumulada, medidoEm } = evento.payload;
+		const leitura = new Leitura(medidorId, potenciaW, energiaKwhAcumulada, new Date(medidoEm));
+		await avaliarLeitura.executar(leitura, evento.correlationId);
+	};
+}

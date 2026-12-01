@@ -8,7 +8,7 @@ Estado da implementação parcial e roteiro para testar cada parte que já funci
 | Simulador de Medidores (RF03) | Pronto | Sim |
 | API de Gestão e Consulta (RF01, RF02, RF05, RF06, RF09, RF10) | Pronta | Sim |
 | Ingestão (RF04, RN04, RN05) | Implementada: grava leituras e alertas no histórico e descarta leituras de medidor não cadastrado | Sim: logs da Ingestão e consultas da API |
-| Alertas (RF07, RF10) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
+| Alertas (RF07, RF10, RN01, RN03, RN07) | Implementado: avalia cada leitura contra as regras e publica `AlertaGerado` | Sim: criar regras pela API e acompanhar os alertas |
 | Notificação (RF08) | Implementada: envia e registra um e-mail por alerta | Sim: publicar `AlertaGerado` e conferir no Mailpit |
 | Otimização (RF11 a RF13) | Fora da implementação parcial | Não |
 
@@ -109,11 +109,11 @@ Para alterar uma regra, use `PUT /regras/<regraId>` com o mesmo corpo. Para desa
 **Os eventos chegam aos serviços**
 
 ```bash
-docker compose logs ingestao alertas | grep -E "medidor sincronizado|RegraAlertaDefinida"
+docker compose logs ingestao alertas | grep -E "medidor sincronizado|regra sincronizada"
 ```
 
 - Cada medidor cadastrado gera um `MedidorCadastrado` na fila `ingestao.medidor-cadastrado`, e a Ingestão registra `medidor sincronizado`.
-- Cada regra criada, alterada ou desativada gera uma `RegraAlertaDefinida` na fila `alertas.regra-alerta-definida`.
+- Cada regra criada, alterada ou desativada gera uma `RegraAlertaDefinida` na fila `alertas.regra-alerta-definida`, e Alertas registra `regra sincronizada`.
 
 **Validações**
 
@@ -142,12 +142,31 @@ curl -s "localhost:3000/alertas?medidorId=medidor-demo-2" | jq
 ```
 
 - O consumo é a diferença da energia acumulada entre a primeira e a última leitura do período (padrão: últimas 24 h).
-- Os alertas aparecem quando chega um `AlertaGerado`. Enquanto o serviço de Alertas não estiver pronto, publique um à mão (seção 7); a Ingestão registra `alerta registrado no histórico`.
+- Os alertas aparecem quando Alertas publica um `AlertaGerado` (seção 6); a Ingestão registra `alerta registrado no histórico`.
 - A mesma mensagem publicada de novo (mesmo `eventId` ou mesmo `alertaId`) não cria uma segunda linha (RN04).
 
 Se a Ingestão nunca subiu, as consultas respondem **503**, porque as tabelas do histórico ainda não existem.
 
-## 6. Broker: DLQ e eventos inválidos
+## 6. Alertas
+
+Com as regras da seção 4 criadas, acompanhe os alertas:
+
+```bash
+docker compose logs -f alertas | grep "alerta publicado"
+```
+
+| Regra | O que acontece |
+|---|---|
+| `POTENCIA` de 2.000 W no `medidor-demo-2` (RN01) | O primeiro pico (cerca de 3.000 W) gera um alerta. As leituras seguintes do mesmo pico não geram outro (RN03). |
+| Pico novo depois de voltar ao normal (RN03) | Gera alerta, mesmo dentro dos 5 min: a RN03 alerta de novo após a espera **ou** após voltar ao normal e violar de novo. |
+| `CONSUMO_DIARIO` com limite baixo, por exemplo `{"tipo": "CONSUMO_DIARIO", "limiteKwh": 0.01}` (RN07) | Um único alerta no dia, quando o consumo desde a primeira leitura do dia passa do limite. |
+| Regra desativada com `DELETE /regras/<regraId>` | Os alertas dela param. |
+
+- Cada alerta segue para a Ingestão (histórico, `GET /alertas`) e para a Notificação (e-mail no Mailpit).
+- O `correlationId` do `alerta publicado` é o `eventId` da leitura no log do simulador: `docker compose logs simulador alertas ingestao notificacao | grep <correlationId>` mostra o fluxo inteiro (FP-01).
+- A espera da RN03 vem de `ALERTAS_ESPERA_MS` (padrão 300000) e o dia do consumo diário, de `ALERTAS_FUSO_HORARIO`.
+
+## 7. Broker: DLQ e eventos inválidos
 
 No painel do RabbitMQ, abra o exchange `energyhub.eventos` e use **Publish message** com:
 
@@ -161,9 +180,9 @@ No painel do RabbitMQ, abra o exchange `energyhub.eventos` e use **Publish messa
 
 Rodar `npm run test:integracao` com o ambiente no ar produz esse mesmo efeito, porque o teste do broker publica um envelope inválido de propósito.
 
-## 7. Notificação: e-mail de alerta
+## 8. Notificação: e-mail de alerta
 
-Com o ambiente completo no ar, publique uma mensagem manualmente no painel do RabbitMQ (<http://localhost:15672>):
+Os alertas gerados pelas regras (seção 6) já chegam ao Mailpit. Para testar a Notificação sozinha, publique uma mensagem manualmente no painel do RabbitMQ (<http://localhost:15672>):
 
 - exchange `energyhub.eventos`;
 - routing key `alerta.gerado`;
@@ -192,7 +211,7 @@ Com o ambiente completo no ar, publique uma mensagem manualmente no painel do Ra
 
 O e-mail deve aparecer no Mailpit (<http://localhost:8025>) com horário de Brasília e valores em W. Para testar o outro formato, use `tipo: "CONSUMO_DIARIO"` e os campos `dia`, `consumoKwh` e `limiteKwh`. Para verificar a idempotência por alerta, publique de novo com um `eventId` novo e o mesmo `alertaId`: não deve chegar outro e-mail. O destinatário padrão é `morador@energyhub.local`, configurável por `NOTIFICACAO_DESTINATARIO`.
 
-## 8. Diagramas C4
+## 9. Diagramas C4
 
 ```bash
 cd docs/arquitetura
@@ -200,10 +219,3 @@ docker run -it --rm -p 8080:8080 -v "$PWD:/usr/local/structurizr" structurizr/st
 ```
 
 Abra <http://localhost:8080>. Os detalhes estão em [`docs/arquitetura/README.md`](docs/arquitetura/README.md).
-
-## Ainda não dá para testar
-
-| O quê | Depende de |
-|---|---|
-| Geração de alertas de potência e de consumo diário (RF07, RF10) | Alertas (Douglas) |
-| Fluxo FP-01 completo, da leitura ao e-mail | Alertas (Douglas) |

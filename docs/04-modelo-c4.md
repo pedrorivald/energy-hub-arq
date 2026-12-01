@@ -218,7 +218,7 @@ O que `executar` faz:
 1. Busca as regras ativas do medidor.
 2. Para cada regra, atualiza o estado para o dia da leitura (`estado.noDia(relogio.diaDe(leitura.medidoEm), leitura)`). Na primeira leitura de um dia novo, o estado guarda a energia acumulada dessa leitura como início do dia.
 3. Verifica se a leitura viola o limite (`regra.violadaPor(leitura, estado)`) e pede a decisão à política (`politica.decidir(regra, estado, violou, agora)`).
-4. Se a decisão for alertar, gera o `Alerta`, grava o novo estado junto com o alerta e publica `AlertaGerado`. Caso contrário, grava só o novo estado.
+4. Se a decisão for alertar, gera o `Alerta`, publica `AlertaGerado` e grava o novo estado junto com o alerta. Caso contrário, grava só o novo estado. O `alertaId` vem da regra e da leitura: se a gravação falhar depois da publicação, a nova tentativa publica o mesmo `alertaId`, que Ingestão e Notificação ignoram. Gravar antes de publicar perderia o alerta, porque a nova tentativa acharia a regra já alertada.
 
 Há dois tipos de regra (`TipoDeRegra`):
 
