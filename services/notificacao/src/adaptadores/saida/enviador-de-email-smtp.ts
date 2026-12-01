@@ -7,6 +7,13 @@ export interface OpcoesDoSmtp {
 	remetente: string;
 }
 
+/**
+ * Limites de espera do SMTP, em ms. Os padrões do nodemailer (até 2 min para conectar) seguram
+ * cada tentativa com o servidor fora do ar e atrasam por minutos a ida para a DLQ.
+ */
+const TIMEOUT_DE_CONEXAO_MS = 5_000;
+const TIMEOUT_DE_INATIVIDADE_MS = 10_000;
+
 /** Implementa a porta EnviadorDeEmail sobre SMTP (Mailpit em desenvolvimento). */
 export class EnviadorDeEmailSmtp implements EnviadorDeEmail {
 	private readonly transporte: Transporter;
@@ -17,6 +24,10 @@ export class EnviadorDeEmailSmtp implements EnviadorDeEmail {
 			port: opcoes.porta,
 			secure: false,
 			ignoreTLS: true,
+			dnsTimeout: TIMEOUT_DE_CONEXAO_MS,
+			connectionTimeout: TIMEOUT_DE_CONEXAO_MS,
+			greetingTimeout: TIMEOUT_DE_CONEXAO_MS,
+			socketTimeout: TIMEOUT_DE_INATIVIDADE_MS,
 		});
 	}
 

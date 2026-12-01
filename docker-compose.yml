@@ -155,6 +155,8 @@ services:
       NOTIFICACAO_DESTINATARIO: ${NOTIFICACAO_DESTINATARIO:-morador@energyhub.local}
     depends_on:
       <<: *depende-do-broker
+      postgres:
+        condition: service_healthy
       mailpit:
         condition: service_healthy
 
