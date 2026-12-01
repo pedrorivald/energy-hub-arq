@@ -5,11 +5,17 @@
 	"type": "module",
 	"scripts": {
 		"dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
-		"start": "node dist/main.js"
+		"start": "node dist/main.js",
+		"build": "tsc -b",
+		"test": "vitest run --project unidade"
 	},
 	"dependencies": {
 		"@energyhub/contratos": "0.1.0",
 		"@energyhub/mensageria": "0.1.0",
-		"@energyhub/observabilidade": "0.1.0"
+		"@energyhub/observabilidade": "0.1.0",
+		"pg": "^8.23.1"
+	},
+	"devDependencies": {
+		"@types/pg": "^8.23.1"
 	}
 }
