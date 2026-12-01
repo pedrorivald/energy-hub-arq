@@ -37,7 +37,8 @@ const avaliarLeitura = new AvaliarLeitura(
 );
 const sincronizarRegra = new SincronizarRegra(repositorioDeRegras);
 
-// TODO(Douglas): trocar RegistroEmMemoria por um registro persistente no schema do serviço.
+// TODO(Douglas): trocar por `await RegistroEmPostgres.criar(pool, config.databaseSchema)` (@energyhub/mensageria),
+// depois de criar o pool do PostgreSQL, como em services/ingestao/src/main.ts.
 const registro = new RegistroEmMemoria();
 await broker.consumir(filas.alertasLeituras, criarConsumidorDeLeituras(avaliarLeitura), {
 	registro,

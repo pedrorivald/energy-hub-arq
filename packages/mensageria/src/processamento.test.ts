@@ -8,6 +8,7 @@ import {
 	proximoPasso,
 	type TratadorDeEvento,
 } from "./processamento.js";
+import { RegistroEmPostgres } from "./registro-em-postgres.js";
 import { filas } from "./topologia.js";
 
 const logger = criarLogger("teste", { nivel: "silent" });
@@ -159,6 +160,17 @@ describe("RegistroEmMemoria", () => {
 
 		expect(await registro.jaProcessado("a")).toBe(false);
 		expect(await registro.jaProcessado("c")).toBe(true);
+	});
+});
+
+describe("RegistroEmPostgres", () => {
+	it("recusa nome de schema que não é identificador simples, sem executar SQL", async () => {
+		const banco = { query: vi.fn(async () => ({ rowCount: 0 })) };
+
+		await expect(RegistroEmPostgres.criar(banco, "x; DROP TABLE y")).rejects.toThrow(
+			"Nome de schema inválido",
+		);
+		expect(banco.query).not.toHaveBeenCalled();
 	});
 });
 

@@ -112,7 +112,8 @@ services:
     ports:
       - "${API_PORTA_HOST:-3000}:3000"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      # 127.0.0.1, e não localhost: no Alpine, localhost resolve primeiro para ::1, e a API escuta só em IPv4.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -155,6 +156,8 @@ services:
       NOTIFICACAO_DESTINATARIO: ${NOTIFICACAO_DESTINATARIO:-morador@energyhub.local}
     depends_on:
       <<: *depende-do-broker
+      postgres:
+        condition: service_healthy
       mailpit:
         condition: service_healthy
 

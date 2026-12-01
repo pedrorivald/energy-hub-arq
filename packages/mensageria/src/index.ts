@@ -10,6 +10,7 @@ export {
 	proximoPasso,
 	type TratadorDeEvento,
 } from "./processamento.js";
+export { type ExecutorDeSql, RegistroEmPostgres } from "./registro-em-postgres.js";
 export {
 	argumentosDaFila,
 	type DefinicaoDeFila,

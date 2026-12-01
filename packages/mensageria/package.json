@@ -21,5 +21,9 @@
 		"@energyhub/contratos": "0.1.0",
 		"@energyhub/observabilidade": "0.1.0",
 		"amqplib": "^2.4.0"
+	},
+	"devDependencies": {
+		"@types/pg": "^8.23.1",
+		"pg": "^8.23.1"
 	}
 }

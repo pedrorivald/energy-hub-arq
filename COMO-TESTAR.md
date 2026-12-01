@@ -6,10 +6,10 @@ Estado da implementação parcial e roteiro para testar cada parte que já funci
 |---|---|---|
 | Base (contratos, mensageria, Docker Compose, CI) | Pronta | Sim |
 | Simulador de Medidores (RF03) | Pronto | Sim |
-| API de Gestão e Consulta (RF01, RF02, RF05, RF06, RF09, RF10) | Pronta | Cadastros sim; consultas de consumo e alertas só depois da Ingestão |
-| Ingestão (RF04, RN05) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
+| API de Gestão e Consulta (RF01, RF02, RF05, RF06, RF09, RF10) | Pronta | Sim |
+| Ingestão (RF04, RN04, RN05) | Implementada: grava leituras e alertas no histórico e descarta leituras de medidor não cadastrado | Sim: logs da Ingestão e consultas da API |
 | Alertas (RF07, RF10) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
-| Notificação (RF08) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
+| Notificação (RF08) | Implementada: envia e registra um e-mail por alerta | Sim: publicar `AlertaGerado` e conferir no Mailpit |
 | Otimização (RF11 a RF13) | Fora da implementação parcial | Não |
 
 **Pré-requisitos:** Docker, Node.js 24 (`.nvmrc`) e `jq` (para os exemplos com `curl`). Todos os comandos rodam na raiz do repositório.
@@ -109,10 +109,10 @@ Para alterar uma regra, use `PUT /regras/<regraId>` com o mesmo corpo. Para desa
 **Os eventos chegam aos serviços**
 
 ```bash
-docker compose logs ingestao alertas | grep -E "MedidorCadastrado|RegraAlertaDefinida"
+docker compose logs ingestao alertas | grep -E "medidor sincronizado|RegraAlertaDefinida"
 ```
 
-- Cada medidor cadastrado gera um `MedidorCadastrado` na fila `ingestao.medidor-cadastrado`.
+- Cada medidor cadastrado gera um `MedidorCadastrado` na fila `ingestao.medidor-cadastrado`, e a Ingestão registra `medidor sincronizado`.
 - Cada regra criada, alterada ou desativada gera uma `RegraAlertaDefinida` na fila `alertas.regra-alerta-definida`.
 
 **Validações**
@@ -126,16 +126,26 @@ docker compose logs ingestao alertas | grep -E "MedidorCadastrado|RegraAlertaDef
 | Repetir o cadastro do mesmo medidor no mesmo imóvel | 200, atualiza e publica de novo |
 | `GET /alertas` sem `imovelId` nem `medidorId` | 400 |
 
-## 5. API: consultas (ainda sem dados)
+## 5. Ingestão e consultas da API
+
+Antes do cadastro dos medidores (seção 4), a Ingestão descarta as leituras (RN05):
 
 ```bash
-curl -s "localhost:3000/medidores/medidor-demo-2/consumo" | jq
-curl -s "localhost:3000/alertas?imovelId=$IMOVEL" | jq
+docker compose logs -f ingestao | grep "leitura descartada"
 ```
 
-Hoje as duas respondem **503**, com a mensagem de que o histórico ainda não foi criado. Isso é esperado: quem grava as leituras e os alertas no histórico é a Ingestão, que ainda é esqueleto. As tabelas que a Ingestão precisa criar estão em [`services/api/README.md`](services/api/README.md).
+Cada linha traz o `medidorId`. Depois do cadastro, os descartes param e as leituras passam a ser gravadas no histórico. Com algumas leituras gravadas, as consultas respondem com dados:
 
-A lógica das consultas já está coberta pelos testes: consumo pela diferença da energia acumulada, pico de potência do período e filtros de alertas.
+```bash
+curl -s "localhost:3000/medidores/medidor-demo-2/consumo" | jq   # consumoKwh, potenciaMaximaW
+curl -s "localhost:3000/alertas?medidorId=medidor-demo-2" | jq
+```
+
+- O consumo é a diferença da energia acumulada entre a primeira e a última leitura do período (padrão: últimas 24 h).
+- Os alertas aparecem quando chega um `AlertaGerado`. Enquanto o serviço de Alertas não estiver pronto, publique um à mão (seção 7); a Ingestão registra `alerta registrado no histórico`.
+- A mesma mensagem publicada de novo (mesmo `eventId` ou mesmo `alertaId`) não cria uma segunda linha (RN04).
+
+Se a Ingestão nunca subiu, as consultas respondem **503**, porque as tabelas do histórico ainda não existem.
 
 ## 6. Broker: DLQ e eventos inválidos
 
@@ -151,7 +161,38 @@ No painel do RabbitMQ, abra o exchange `energyhub.eventos` e use **Publish messa
 
 Rodar `npm run test:integracao` com o ambiente no ar produz esse mesmo efeito, porque o teste do broker publica um envelope inválido de propósito.
 
-## 7. Diagramas C4
+## 7. Notificação: e-mail de alerta
+
+Com o ambiente completo no ar, publique uma mensagem manualmente no painel do RabbitMQ (<http://localhost:15672>):
+
+- exchange `energyhub.eventos`;
+- routing key `alerta.gerado`;
+- propriedade `content_type`: `application/json`;
+- corpo:
+
+```json
+{
+  "eventId": "7d1c3a52-9f0e-4b8a-a1d4-2c5e8f9b0a11",
+  "tipo": "AlertaGerado",
+  "versao": 1,
+  "ocorridoEm": "2026-11-29T17:03:00.000Z",
+  "correlationId": "7d1c3a52-9f0e-4b8a-a1d4-2c5e8f9b0a11",
+  "payload": {
+    "tipo": "POTENCIA",
+    "alertaId": "alerta-teste-1",
+    "regraId": "regra-teste",
+    "medidorId": "medidor-demo-2",
+    "imovelId": "imovel-teste",
+    "potenciaW": 2797,
+    "limiteW": 2000,
+    "geradoEm": "2026-11-29T17:03:00.000Z"
+  }
+}
+```
+
+O e-mail deve aparecer no Mailpit (<http://localhost:8025>) com horário de Brasília e valores em W. Para testar o outro formato, use `tipo: "CONSUMO_DIARIO"` e os campos `dia`, `consumoKwh` e `limiteKwh`. Para verificar a idempotência por alerta, publique de novo com um `eventId` novo e o mesmo `alertaId`: não deve chegar outro e-mail. O destinatário padrão é `morador@energyhub.local`, configurável por `NOTIFICACAO_DESTINATARIO`.
+
+## 8. Diagramas C4
 
 ```bash
 cd docs/arquitetura
@@ -164,8 +205,5 @@ Abra <http://localhost:8080>. Os detalhes estão em [`docs/arquitetura/README.md
 
 | O quê | Depende de |
 |---|---|
-| Leituras gravadas no histórico e descarte de medidor não cadastrado (RF04, RN05) | Ingestão (Larissa) |
-| Consulta de consumo e de alertas com dados (RF05, RF09) | Ingestão (Larissa) |
 | Geração de alertas de potência e de consumo diário (RF07, RF10) | Alertas (Douglas) |
-| E-mail de alerta no Mailpit (RF08) | Notificação (Luiz) |
-| Fluxo FP-01 completo, da leitura ao e-mail | Os três acima |
+| Fluxo FP-01 completo, da leitura ao e-mail | Alertas (Douglas) |
