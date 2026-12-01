@@ -9,7 +9,7 @@ Estado da implementação parcial e roteiro para testar cada parte que já funci
 | API de Gestão e Consulta (RF01, RF02, RF05, RF06, RF09, RF10) | Pronta | Cadastros sim; consultas de consumo e alertas só depois da Ingestão |
 | Ingestão (RF04, RN05) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
 | Alertas (RF07, RF10) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
-| Notificação (RF08) | Esqueleto: recebe os eventos e só registra em log | Só a chegada dos eventos |
+| Notificação (RF08) | Implementada: envia e registra um e-mail por alerta | Sim: publicar `AlertaGerado` e conferir no Mailpit |
 | Otimização (RF11 a RF13) | Fora da implementação parcial | Não |
 
 **Pré-requisitos:** Docker, Node.js 24 (`.nvmrc`) e `jq` (para os exemplos com `curl`). Todos os comandos rodam na raiz do repositório.
@@ -151,7 +151,38 @@ No painel do RabbitMQ, abra o exchange `energyhub.eventos` e use **Publish messa
 
 Rodar `npm run test:integracao` com o ambiente no ar produz esse mesmo efeito, porque o teste do broker publica um envelope inválido de propósito.
 
-## 7. Diagramas C4
+## 7. Notificação: e-mail de alerta
+
+Com o ambiente completo no ar, publique uma mensagem manualmente no painel do RabbitMQ (<http://localhost:15672>):
+
+- exchange `energyhub.eventos`;
+- routing key `alerta.gerado`;
+- propriedade `content_type`: `application/json`;
+- corpo:
+
+```json
+{
+  "eventId": "7d1c3a52-9f0e-4b8a-a1d4-2c5e8f9b0a11",
+  "tipo": "AlertaGerado",
+  "versao": 1,
+  "ocorridoEm": "2026-11-29T17:03:00.000Z",
+  "correlationId": "7d1c3a52-9f0e-4b8a-a1d4-2c5e8f9b0a11",
+  "payload": {
+    "tipo": "POTENCIA",
+    "alertaId": "alerta-teste-1",
+    "regraId": "regra-teste",
+    "medidorId": "medidor-demo-2",
+    "imovelId": "imovel-teste",
+    "potenciaW": 2797,
+    "limiteW": 2000,
+    "geradoEm": "2026-11-29T17:03:00.000Z"
+  }
+}
+```
+
+O e-mail deve aparecer no Mailpit (<http://localhost:8025>) com horário de Brasília e valores em W. Para testar o outro formato, use `tipo: "CONSUMO_DIARIO"` e os campos `dia`, `consumoKwh` e `limiteKwh`. Para verificar a idempotência por alerta, publique de novo com um `eventId` novo e o mesmo `alertaId`: não deve chegar outro e-mail. O destinatário padrão é `morador@energyhub.local`, configurável por `NOTIFICACAO_DESTINATARIO`.
+
+## 8. Diagramas C4
 
 ```bash
 cd docs/arquitetura
@@ -167,5 +198,4 @@ Abra <http://localhost:8080>. Os detalhes estão em [`docs/arquitetura/README.md
 | Leituras gravadas no histórico e descarte de medidor não cadastrado (RF04, RN05) | Ingestão (Larissa) |
 | Consulta de consumo e de alertas com dados (RF05, RF09) | Ingestão (Larissa) |
 | Geração de alertas de potência e de consumo diário (RF07, RF10) | Alertas (Douglas) |
-| E-mail de alerta no Mailpit (RF08) | Notificação (Luiz) |
 | Fluxo FP-01 completo, da leitura ao e-mail | Os três acima |
