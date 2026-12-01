@@ -16,7 +16,7 @@ export class RegistrarLeitura {
 	): Promise<void> {
 		const medidor = await this.medidores.medidor(payload.medidorId);
 		if (!medidor?.ativo) {
-			logger.warn("leitura descartada: medidor não cadastrado");
+			logger.warn({ medidorId: payload.medidorId }, "leitura descartada: medidor não cadastrado");
 			return;
 		}
 		await this.historico.registrarLeitura(eventId, payload);

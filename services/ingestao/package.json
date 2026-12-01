@@ -5,9 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
-		"start": "node dist/main.js",
-		"build": "tsc -b",
-		"test": "vitest run --project unidade"
+		"start": "node dist/main.js"
 	},
 	"dependencies": {
 		"@energyhub/contratos": "0.1.0",
